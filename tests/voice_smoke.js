@@ -1,5 +1,5 @@
 // node tests/voice_smoke.js — human-voice answers across many charts and questions must not crash or leak "undefined"
-for (const f of ['astro', 'jyotish', 'knowledge', 'interpret']) require('../js/' + f + '.js');
+for (const f of ['astro', 'jyotish', 'parashara', 'knowledge', 'interpret']) require('../js/' + f + '.js');
 const J = require('../js/jyotish.js'), V = require('../js/voice.js');
 const Qs = ['When will I get a job?', 'Which career suits me?', 'Job or business?', 'What should I study after 10th?', 'Will I study abroad?', 'When will I get married?', 'Love or arranged marriage?', 'When will I buy a house?', 'How will next year be?', 'Will I get a government job?', 'How is my money in the next 5 years?', 'When will I have children?', 'How is my health?', 'Will 2029 be good for career?', 'hello', 'Will I settle in Canada?'];
 let n = 0, bad = 0, seed = 7; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;

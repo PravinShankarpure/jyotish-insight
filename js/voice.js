@@ -17,6 +17,7 @@
   const J = root.Jyotish || require('./jyotish.js');
   const K = root.Knowledge || require('./knowledge.js');
   const I = root.Interpret || require('./interpret.js');
+  const PH = root.Parashara || require('./parashara.js');
   const { SIGNS, DIGNITY_SCORE, houseFrom, YEAR_DAYS } = J;
   const fmt = I.fmtDate;
   const nowJD = () => Date.now() / 86400000 + 2440587.5;
@@ -108,6 +109,12 @@
     else if (badPlace && ![6, 8, 12].includes(house) && !(IMPL_BY_TOPIC[topic] || {})[lh]) s += ' That house is a demanding one, so expect to earn this rather than be handed it.';
     if (p.retro && !['Rahu', 'Ketu'].includes(lord)) s += ` ${lord} is retrograde too, which often means a second attempt or a change of course before it settles.`;
     if (p.combust) s += ` It is also very close to the Sun (combust), so you may need to make your own effort more visible.`;
+    const ph = PH.analyse(chart), fn = ph.fn[lord], av = ph.av[lord];
+    if (fn.role === 'yogakaraka') s += ` For your Lagna, Parashara counts ${lord} as a yogakaraka — the single most fortunate planet you have — which lifts this whole area.`;
+    else if (fn.role === 'malefic' && lord !== chart.lagna.lord) s += ` Parashara would also note that ${lord} ${fn.note}, so it tends to deliver with some strings attached.`;
+    if (av && av.name === 'Bala') s += ` It sits at the very start of its sign — an "infant" planet in Parashara's terms — so its promise matures slowly and grows with age.`;
+    else if (av && av.name === 'Yuva') s += ` It is also at the strongest point of its sign (in its prime), so when it acts, it acts fully.`;
+    else if (av && (av.name === 'Mrita' || av.name === 'Vriddha')) s += ` By degree it is ${av.plain} (${av.name} avastha), so its results tend to come quietly or need extra effort to bring out.`;
     return s;
   }
 
@@ -396,6 +403,12 @@
       const mg = chart.yogas.find((y) => y.manglik);
       see.push(/cancel/i.test(mg.text) ? 'There is a Manglik placement, but it is cancelled in your chart, so it should not worry you.' : 'There is a Manglik placement. Traditionally families look for a matching chart; it asks for patience and mutual understanding rather than anything frightening.');
     }
+    // Ashtakavarga: how many of the 8 planetary "votes" the house gets (average 28)
+    const ph = PH.analyse(chart), sav = ph.ak.houseSAV(t.houses[0]);
+    if (sav >= 31) see.push(`In Parashara's ashtakavarga scoring, your ${ord(t.houses[0])} house gets ${sav} points against an average of 28 — a sturdy house that holds up well even through difficult transits.`);
+    else if (sav <= 24) see.push(`In Parashara's ashtakavarga scoring, your ${ord(t.houses[0])} house gets only ${sav} points against an average of 28 — so this area rewards steady effort more than luck, and good transits matter more for you here.`);
+    const kb = ph.kbn.find((x) => t.houses.includes(x.house));
+    if (kb) see.push(`One classical subtlety: ${kb.planet} is the natural significator of this area and also sits in its own house (karako bhava nashaya). The old texts say that can make you take the area for granted or delay it, so give it conscious attention.`);
     // Divisional-chart cross-check
     const vg = ['career', 'business'].includes(topic) || q.compareJobBiz ? vargaNote(chart, chart.houses[10].lord, 'D10')
       : ['marriage', 'love'].includes(topic) ? (vargaNote(chart, chart.houses[7].lord, 'D9') || vargaNote(chart, 'Venus', 'D9'))
@@ -415,7 +428,12 @@
     if (q.kind === 'when' || q.kind === 'yesno' || q.timeLabel) {
       const promise = a.rating >= 4 ? 'clearly yes' : a.rating === 3 ? 'yes' : a.rating === 2 ? 'partly — it needs effort' : 'only weakly';
       const period = first ? `yes, ${fmt(first.start)} – ${fmt(first.end)}` : 'not strongly in this time frame';
-      const trigger = trig ? `${trig.lvl === 2 ? 'yes, from both your Lagna and your Moon' : `yes, from your ${trig.d.lag ? 'Lagna' : 'Moon'} (one side only, so a little less certain)`}, ${fmt(trig.start)}${fmt(trig.end) !== fmt(trig.start) ? '–' + fmt(trig.end) : ''}` : first ? 'not clearly within that period, so the result may be smaller or take longer' : 'not in this time frame either';
+      let trigger = trig ? `${trig.lvl === 2 ? 'yes, from both your Lagna and your Moon' : `yes, from your ${trig.d.lag ? 'Lagna' : 'Moon'} (one side only, so a little less certain)`}, ${fmt(trig.start)}${fmt(trig.end) !== fmt(trig.start) ? '–' + fmt(trig.end) : ''}` : first ? 'not clearly within that period, so the result may be smaller or take longer' : 'not in this time frame either';
+      if (trig) {
+        const tr = J.transitAt(chart, (trig.start + trig.end) / 2), bj = ph.ak.bav.Jupiter[tr.Jupiter.sign], bs = ph.ak.bav.Saturn[tr.Saturn.sign];
+        const q2 = bj >= 4 && bs >= 4 ? 'and in your ashtakavarga both are passing through signs where they score well, so the trigger should deliver' : bj <= 3 && bs <= 3 ? 'though in your ashtakavarga both pass through low-scoring signs then, so expect the result in a smaller or more effortful form' : `and Parashara's ashtakavarga gives ${bj >= 4 ? 'Jupiter' : 'Saturn'} good points there, which helps`;
+        trigger = trigger + ', ' + q2;
+      }
       out.push(`Before timing anything, a careful astrologer checks three things.\n**Promised in your chart?** ${cap(promise)}.\n**Supported by your current period?** ${cap(period)}.\n**Triggered by Jupiter and Saturn?** ${cap(trigger)}.`);
     }
     const ms = moonState(chart);
@@ -431,8 +449,11 @@
       const per = `${n.cp.md.lord}–${n.cp.ad.lord}`;
       const soon = first && first.start > now && first.start - now < 2 * YEAR_DAYS;
       const inside = first && first.start <= now;
-      if (n.active || inside) out.push(`Right now you are in a ${per} period, which actively supports this — so if something is already in motion, this is the time to push it forward.`);
-      else out.push(`Right now you are in a ${per} period, which for your ${what} is more about ${tooYoung || age < t.minAge ? 'growing up into it — exactly as it should be' : 'preparation than results'}${soon ? `, but the door starts opening from ${fmt(first.start)} — not long now` : n.cp.ad.end < (first ? first.start : Infinity) ? `; it changes in ${fmt(n.cp.ad.end)}` : ''}.`);
+      const fnMd = PH.analyse(chart).fn[n.cp.md.lord], hm = PH.dashaHarmony(chart, n.cp.md.lord, n.cp.ad.lord);
+      const extra = fnMd.role === 'yogakaraka' ? ` Worth knowing: this whole ${n.cp.md.lord} period is ruled by your yogakaraka, which classical texts count among the best chapters of a life.`
+        : hm.good === false && !tooYoung ? ` One more thing: ${n.cp.ad.lord} sits ${ord(hm.rel)} from ${n.cp.md.lord} in your chart — a classically awkward pairing — so expect some friction or mixed signals until ${fmt(n.cp.ad.end)}. That is a time to be patient, not to force big decisions.` : '';
+      if (n.active || inside) out.push(`Right now you are in a ${per} period, which actively supports this — so if something is already in motion, this is the time to push it forward.` + extra);
+      else out.push(`Right now you are in a ${per} period, which for your ${what} is more about ${tooYoung || age < t.minAge ? 'growing up into it — exactly as it should be' : 'preparation than results'}${soon ? `, but the door starts opening from ${fmt(first.start)} — not long now` : n.cp.ad.end < (first ? first.start : Infinity) ? `; it changes in ${fmt(n.cp.ad.end)}` : ''}.` + extra);
     }
 
     // 4. What I'd do
@@ -476,10 +497,11 @@
     return [`${name ? name + ', I' : 'I'} could not quite tell which part of life you are asking about, so here is the heart of your chart.`,
       `${K.LAGNA_TRAITS[chart.lagna.sign]} ${K.MOON_TRAITS[chart.moonSign]}`,
       `If I had to sum it up: your energy flows mostly into ${LINK[p.house].split(' — ')[0]}, because ${ll}, the planet that represents you, sits there. At a deeper level, your soul planet (Atmakaraka) is ${charaKarakas(chart).AK} — this life is about ${SOUL[charaKarakas(chart).AK]}.`,
-      'Ask me something specific — a career choice, a subject, a year, a decision — and I will give you a focused answer.'].join('\n\n');
+      (() => { const yk = Object.entries(PH.analyse(chart).fn).find(([g, x]) => x.role === 'yogakaraka' && !['Rahu', 'Ketu'].includes(g)); return yk ? `For your Lagna, ${yk[0]} is the yogakaraka — the planet Parashara singles out as your greatest source of good fortune. Its periods and its strengths are worth planning around.` : ''; })(),
+      'Ask me something specific — a career choice, a subject, a year, a decision — and I will give you a focused answer.'].filter(Boolean).join('\n\n');
   }
 
-  const Voice = { answer, pastQuestions, pastMatch, charaKarakas, moonState, doubleTransit };
+  const Voice = { answer, ord, pastQuestions, pastMatch, charaKarakas, moonState, doubleTransit };
   root.Voice = Voice;
   if (typeof module !== 'undefined' && module.exports) module.exports = Voice;
 })(typeof window !== 'undefined' ? window : globalThis);

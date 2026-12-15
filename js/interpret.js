@@ -12,6 +12,7 @@
   const J = root.Jyotish || require('./jyotish.js');
   const K = root.Knowledge || require('./knowledge.js');
   const Astro = root.Astro || require('./astro.js');
+  const PH = root.Parashara || require('./parashara.js');
   const { SIGNS, SIGN_LORD, DIGNITY_SCORE, houseFrom, YEAR_DAYS } = J;
 
   const TOPICS = {
@@ -119,6 +120,10 @@
     for (const h of sig.viaStar) { if (t.pos.includes(h)) s += 1; if (t.neg.includes(h)) s -= 0.7; }
     for (const h of sig.own) { if (sig.viaStar.includes(h)) continue; if (t.pos.includes(h)) s += 0.5; if (t.neg.includes(h)) s -= 0.3; }
     if (karakasFor(chart, topic).includes(lord)) s += 0.5;
+    // BPHS ch. 34: functional nature by Lagna; ch. 45: a planet's "age" scales what it can deliver
+    const ph = PH.analyse(chart), fn = ph.fn[lord];
+    s += { yogakaraka: 0.8, benefic: 0.3, mixed: 0, neutral: 0, malefic: -0.4 }[fn.role] || 0;
+    const av = ph.av[lord]; if (av && s > 0) s *= 0.75 + 0.25 * Math.max(av.share, 0.2) / 1;
     // Parashari link: lord rules / occupies / aspects main house from Lagna
     const P = chart.planets[lord];
     for (const h of t.houses) {
@@ -163,7 +168,8 @@
         let tr = 0; const trNotes = [];
         if (jupiterSupports(chart, mid, t.cusp)) { tr += 0.6; trNotes.push(`Jupiter's transit touches the ${ord(t.cusp)} house`); }
         if (['marriage', 'children', 'property', 'career'].includes(topic) && saturnSupports(chart, mid, t.cusp)) { tr += 0.3; trNotes.push(`Saturn's transit also activates the ${ord(t.cusp)} house (double transit)`); }
-        const score = 0.4 * mdS + 0.6 * adS + tr;
+        const harm = PH.dashaHarmony(chart, md.lord, ad.lord);
+        const score = 0.4 * mdS + 0.6 * adS + tr + (harm.good === false ? -0.3 : harm.good ? 0.1 : 0);
         // best pratyantar inside
         let best = null;
         for (const pd of ad.sub || []) {
