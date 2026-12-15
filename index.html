@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Jyotish Insight — Vedic, KP & Lal Kitab Astrology</title>
+  <meta name="description" content="Kundli with Lagna, Chandra rashi, Nakshatra, Vimshottari Dasha, KP sub-lords and Lal Kitab remedies, plus answers to your specific questions.">
+  <meta name="theme-color" content="#14112b">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2"/><path d="M32 3 L61 32 L32 61 L3 32 Z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="32" cy="32" r="7" fill="currentColor"/></svg>
+      <div><h1>Jyotish Insight</h1><p class="tag">Lagna · Chandra Rashi · KP · Lal Kitab</p></div>
+    </div>
+    <button id="newChartBtn" class="ghost small hidden" type="button">New chart</button>
+  </header>
+
+  <main>
+    <!-- ============ Birth details ============ -->
+    <section id="inputCard" class="card">
+      <h2>Birth details</h2>
+      <form id="birthForm" autocomplete="off">
+        <div class="grid">
+          <label>Name<input id="name" type="text" placeholder="Your name"></label>
+          <label>Gender <span class="muted">(optional, used for marriage karaka)</span>
+            <select id="gender"><option value="">Prefer not to say</option><option value="female">Female</option><option value="male">Male</option></select>
+          </label>
+          <label>Date of birth<input id="dob" type="date" required></label>
+          <label>Time of birth<input id="tob" type="time" step="1" required></label>
+        </div>
+        <label class="full">Place of birth
+          <div class="placeRow">
+            <input id="place" type="text" placeholder="Start typing a city, e.g. Pune" required>
+            <button id="onlineSearch" type="button" class="ghost">Search any town</button>
+          </div>
+          <ul id="placeList" class="suggest hidden"></ul>
+        </label>
+        <div class="grid three">
+          <label>Latitude<input id="lat" type="number" step="0.0001" required></label>
+          <label>Longitude<input id="lon" type="number" step="0.0001" required></label>
+          <label>UTC offset (hrs)<input id="tz" type="number" step="0.25" value="5.5" required></label>
+        </div>
+        <details class="adv">
+          <summary>Calculation settings</summary>
+          <div class="grid">
+            <label>Ayanamsa<select id="ayanamsa"><option value="lahiri">Lahiri (Chitrapaksha)</option><option value="kp">Krishnamurti (KP)</option><option value="raman">B.V. Raman</option></select></label>
+            <label>Rahu/Ketu<select id="nodeType"><option value="mean">Mean node</option><option value="true">True node</option></select></label>
+          </div>
+          <p class="muted">KP cusps and sub-lords always use KP ayanamsa with Placidus houses. Lat/long come from the built-in panchang place table or OpenStreetMap; you can edit them.</p>
+        </details>
+        <div class="actions">
+          <button type="submit" class="primary">Generate Kundli &amp; Predictions</button>
+          <select id="savedProfiles" aria-label="Saved profiles"><option value="">Saved profiles…</option></select>
+        </div>
+        <p id="formMsg" class="msg"></p>
+      </form>
+    </section>
+
+    <!-- ============ Results ============ -->
+    <section id="results" class="hidden">
+      <div class="summary card" id="summary"></div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="ask" class="active">Ask</button>
+        <button data-tab="predictions">Predictions</button>
+        <button data-tab="charts">Charts</button>
+        <button data-tab="planets">Planets</button>
+        <button data-tab="dasha">Dasha</button>
+        <button data-tab="kp">KP</button>
+        <button data-tab="lalkitab">Lal Kitab</button>
+        <button data-tab="panchang">Panchang</button>
+      </nav>
+
+      <div class="tab card" id="tab-ask">
+        <h2>Ask a specific question</h2>
+        <p class="muted">Ask in plain words. The engine reads your Lagna, Moon sign, nakshatra, KP cusp sub-lords, dashas and transits and explains its reasoning.</p>
+        <div class="chips" id="chips"></div>
+        <div id="chat" class="chat"></div>
+        <form id="askForm" class="askRow">
+          <textarea id="question" rows="2" placeholder="e.g. When will I get a job? Which subject should I choose after 10th? Will 2027 be good for money?"></textarea>
+          <button class="primary" type="submit">Ask</button>
+        </form>
+        <details class="adv" id="aiBox">
+          <summary>Deep analysis with Claude AI (optional)</summary>
+          <p class="muted">Adds an AI astrologer that reads your full computed chart (positions, KP significators, dashas, transits) and reasons through your question like a human analyst. Needs your own Anthropic API key, which stays only in this browser.</p>
+          <label class="toggle"><input type="checkbox" id="aiOn"> Use Claude for answers</label>
+          <div class="grid">
+            <label>API key<input id="apiKey" type="password" placeholder="sk-ant-…"></label>
+            <label>Model<select id="model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></label>
+          </div>
+        </details>
+      </div>
+
+      <div class="tab card hidden" id="tab-predictions"></div>
+      <div class="tab card hidden" id="tab-charts"></div>
+      <div class="tab card hidden" id="tab-planets"></div>
+      <div class="tab card hidden" id="tab-dasha"></div>
+      <div class="tab card hidden" id="tab-kp"></div>
+      <div class="tab card hidden" id="tab-lalkitab"></div>
+      <div class="tab card hidden" id="tab-panchang"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Calculations run entirely in your browser. Astrology is a traditional system of interpretation, not a science — use it for reflection, not for medical, legal or financial decisions.</p>
+  </footer>
+
+  <script src="js/astro.js"></script>
+  <script src="js/jyotish.js"></script>
+  <script src="js/knowledge.js"></script>
+  <script src="js/interpret.js"></script>
+  <script src="js/places.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

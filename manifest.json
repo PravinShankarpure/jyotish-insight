@@ -1,0 +1,15 @@
+{
+  "name": "Jyotish Insight",
+  "short_name": "Jyotish",
+  "description": "Vedic astrology: Lagna, Chandra rashi, KP and Lal Kitab with specific predictions",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14112b",
+  "theme_color": "#14112b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

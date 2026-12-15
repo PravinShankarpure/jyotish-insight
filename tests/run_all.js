@@ -1,0 +1,3 @@
+// node tests/run_all.js  — runs reference checks and smoke tests
+require('./astro_ref.js');
+require('./chart_smoke.js');
