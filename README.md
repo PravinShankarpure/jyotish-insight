@@ -10,7 +10,7 @@ Everything runs in the browser. No server and no sign-up are needed, and no birt
 
 | Area | What you get |
 |---|---|
-| **Place → Lat/Long** | Built-in panchang-style table of 140+ Indian and world cities (works offline) plus OpenStreetMap search for any town or village. Fills in the time zone automatically, including India's wartime IST+6:30 (1942–45). |
+| **Place → Lat/Long** | Built-in panchang-style table of 130+ Indian and world cities (works offline) plus OpenStreetMap search for any town or village. Fills in the time zone automatically, including India's wartime IST+6:30 (1942–45). |
 | **Kundli** | D1 Lagna chart, Chandra chart, Navamsa (D9), Dashamsa (D10), KP Bhava Chalit and the Lal Kitab chart, drawn in North Indian style |
 | **Planets** | Sidereal position, nakshatra & pada, star lord, sub lord, dignity (exalted/own/friend/enemy/debilitated), combustion, retrograde, house, KP house, navamsa |
 | **Panchang** | Vara, tithi, nakshatra, yoga, karana, sunrise/sunset, gana, nadi |
