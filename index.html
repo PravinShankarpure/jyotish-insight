@@ -80,6 +80,12 @@
       <div class="tab card" id="tab-ask">
         <h2>Ask a specific question</h2>
         <p class="muted">Ask in plain words, the way you would ask an astrologer. You get a straight answer first, then what it means for you and what to do; the technical working is one tap away.</p>
+        <details class="adv past" id="pastBox">
+          <summary>First, check the chart against your past <span id="pastBadge" class="muted"></span></summary>
+          <p class="muted">Good astrologers test a chart on a few past events before trusting its predictions — if the birth time is off by even a few minutes, timings shift. Answer what you remember; skip what you don't.</p>
+          <div id="pastList"></div>
+          <p id="pastResult" class="msg"></p>
+        </details>
         <div class="chips" id="chips"></div>
         <div id="chat" class="chat"></div>
         <form id="askForm" class="askRow">

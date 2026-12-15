@@ -119,3 +119,8 @@ footer { max-width: 1100px; margin: 0 auto; padding: 10px 20px 40px; color: var(
 .bubble details.why { margin-top: .6rem; border-top: 1px solid rgba(255,255,255,.12); padding-top: .4rem; font-size: .9em; }
 .bubble details.why summary { cursor: pointer; opacity: .75; }
 .bubble details.why[open] summary { margin-bottom: .4rem; }
+
+.past .pastQ { padding: .6rem 0; border-bottom: 1px solid rgba(255,255,255,.08); line-height: 1.45; }
+.past .pastBtns { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+.past .pastBtns button { padding: .3rem .7rem; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; font-size: .85em; cursor: pointer; }
+.past .pastBtns button.on { background: #ff8a3d; border-color: #ff8a3d; color: #14112b; font-weight: 600; }

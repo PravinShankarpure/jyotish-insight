@@ -135,6 +135,124 @@
     return { cp, active: s >= 1.2, weak: s < 0.2 };
   }
 
+
+  /* ======================================================================
+   * Methods borrowed from how senior Indian astrologers actually reason
+   * ====================================================================== */
+
+  // 1. Promise → Period → Trigger. The trigger is the "double transit": Jupiter and Saturn
+  //    both touching a house at once (Jupiter: its sign + 5th/7th/9th; Saturn: its sign + 3rd/7th/10th).
+  //    Seen from both Lagna and Moon = strong; from one only = possible.
+  const J_OFF = [0, 4, 6, 8], S_OFF = [0, 2, 6, 9];
+  const touches = (fromHouse, offs, h) => offs.some((o) => ((fromHouse - 1 + o) % 12) + 1 === h);
+  function doubleTransit(chart, jd, h) {
+    const t = J.transitAt(chart, jd);
+    const lag = touches(t.Jupiter.fromLagna, J_OFF, h) && touches(t.Saturn.fromLagna, S_OFF, h);
+    const moon = touches(t.Jupiter.fromMoon, J_OFF, h) && touches(t.Saturn.fromMoon, S_OFF, h);
+    return { lag, moon, both: lag && moon, any: lag || moon };
+  }
+  // Within a dasha window, find the stretch when the trigger is on (stepping month by month).
+  function triggerIn(chart, from, to, h) {
+    let best = null, cur = null;
+    for (let jd = from; jd <= to; jd += 30.44) {
+      const d = doubleTransit(chart, jd, h), lvl = d.both ? 2 : d.any ? 1 : 0;
+      if (lvl && cur && cur.lvl === lvl) cur.end = jd;
+      else { if (cur && (!best || cur.lvl > best.lvl || (cur.lvl === best.lvl && cur.end - cur.start > best.end - best.start))) best = cur; cur = lvl ? { start: jd, end: jd, lvl, d } : null; }
+    }
+    if (cur && (!best || cur.lvl > best.lvl || (cur.lvl === best.lvl && cur.end - cur.start > best.end - best.start))) best = cur;
+    return best;
+  }
+  // Which houses are "loaded" in a period — used to redirect honestly when the asked-about one is not.
+  const HOUSE_TOPIC = { 1: 'yourself — a fresh start or a change in direction', 2: 'money and family', 3: 'skills, effort and short travel', 4: 'home, property and peace of mind', 5: 'studies, creativity and children', 6: 'competition, exams and hard work', 7: 'relationships and partnerships', 8: 'research and deep change', 9: 'higher learning, mentors and long travel', 10: 'career and recognition', 11: 'gains, friends and goals coming true', 12: 'travel abroad and big expenses' };
+  const HOUSE_TOPIC_YOUNG = { 1: 'yourself — confidence and a fresh start', 2: 'family and speaking well', 3: 'skills, hobbies and sport', 4: 'home and school life', 5: 'studies and creativity', 6: 'exams and competitions', 7: 'close friendships and teamwork', 9: 'teachers, learning and travel', 10: 'responsibility and recognition', 11: 'friends and achievements', 12: 'travel and time away from home' };
+  const houseTopic = (h, age) => (age < 18 ? HOUSE_TOPIC_YOUNG : HOUSE_TOPIC)[h];
+  function loadedHouses(chart, from, to) {
+    const counts = Array(13).fill(0); let n = 0;
+    for (let jd = from; jd <= to; jd += 30.44) { n++; for (let h = 1; h <= 12; h++) { const d = doubleTransit(chart, jd, h); counts[h] += d.both ? 1 : d.any ? 0.5 : 0; } }
+    return counts.map((c, h) => ({ h, share: n ? c / n : 0 })).slice(1).filter((x) => x.share >= 0.4).sort((a, b) => b.share - a.share);
+  }
+
+  // 2. The Moon decides whether results are felt and actually show up.
+  function moonState(chart) {
+    const m = chart.planets.Moon, t = chart.panchang.tithiNumber || 15;
+    const dark = t >= 27 || t <= 2, bright = t >= 10 && t <= 20;
+    const withMalefic = ['Saturn', 'Rahu', 'Ketu'].filter((g) => chart.planets[g].sign === m.sign);
+    const ds = DIGNITY_SCORE[m.dignity] || 0;
+    const score = (bright ? 1 : dark ? -1 : 0) + ds * 0.5 - withMalefic.length * 0.6;
+    return { weak: score <= -0.7, strong: score >= 1, dark, bright, withMalefic };
+  }
+
+  // 3. Divisional charts: D9 (inner strength, marriage) and D10 (career).
+  function vargaDignity(g, sign) {
+    if (!J.EXALT[g]) return 0;
+    if (J.EXALT[g][0] === sign) return 2; if ((J.EXALT[g][0] + 6) % 12 === sign) return -2;
+    if (J.SIGN_LORD[sign] === g) return 1.5; return 0;
+  }
+  function vargaNote(chart, g, which) {
+    const p = chart.planets[g], d1 = DIGNITY_SCORE[p.dignity] || 0, dv = vargaDignity(g, which === 'D10' ? p.dashamsa : p.navamsa);
+    const chartName = which === 'D10' ? 'career chart (D10)' : 'Navamsa (D9)';
+    if (dv >= 1.5 && d1 < 1) return `The main chart undersells ${g} — in your ${chartName} it is ${dv === 2 ? 'exalted' : 'in its own sign'}, so this improves noticeably with time and maturity.`;
+    if (dv <= -2 && d1 >= 0.5) return `One caution from your ${chartName}: ${g} is weak there, so things can look better on paper than they feel — choose with care rather than in a hurry.`;
+    if (dv >= 1.5 && d1 >= 1) return `Your ${chartName} confirms it — ${g} is strong there too.`;
+    return '';
+  }
+
+  // 4. Jaimini chara karakas: Atmakaraka (soul), Amatyakaraka (career), Darakaraka (spouse).
+  function charaKarakas(chart) {
+    const order = ['Sun', 'Moon', 'Mars', 'Mercury', 'Jupiter', 'Venus', 'Saturn'].sort((a, b) => chart.planets[b].deg - chart.planets[a].deg);
+    return { AK: order[0], AmK: order[1], DK: order[6] };
+  }
+  const SOUL = {
+    Sun: 'learning to lead and stand in your own light without ego', Moon: 'learning emotional balance and caring for others without losing yourself',
+    Mars: 'learning to use courage and energy wisely', Mercury: 'learning to use intelligence and words honestly',
+    Jupiter: 'growing in wisdom, and guiding or teaching others', Venus: 'learning about love, beauty and the right kind of desire',
+    Saturn: 'learning patience, duty and service through steady hard work'
+  };
+  const SPOUSE = {
+    Sun: 'a dignified, self-respecting partner with a strong sense of status', Moon: 'a caring, emotional, family-minded partner',
+    Mars: 'an energetic, direct, driven partner', Mercury: 'a communicative, witty, youthful-minded partner',
+    Jupiter: 'a wise, principled, well-educated partner', Venus: 'an affectionate, refined partner who values comfort and beauty',
+    Saturn: 'a mature, responsible, steady partner — sometimes older, or met later'
+  };
+
+  // 5. Check the chart against the person's past (birth-time verification) before trusting timing.
+  const PAST_Q = {
+    1: 'a fresh personal start — a new look, new confidence, or a big change in how you saw yourself',
+    2: 'something about family or money — a family celebration, a change in family finances, or praise for how you speak',
+    3: 'more independence and effort — a new skill, sport or hobby, short trips, or something important with a brother or sister',
+    4: 'a change at home or school — moving house, changing school, renovating, or a big home-related change',
+    5: 'a focus on studies or creativity — important exams, a prize, a new creative passion, or (if an adult) romance or children',
+    6: 'competition and hard routine — exams or contests, a demanding schedule, or a rivalry you had to beat',
+    7: 'an important relationship or partnership — a close bond, a partner, or a business partnership',
+    9: 'travel, a teacher or a lucky break — a long journey or pilgrimage, an inspiring mentor, or good fortune',
+    10: 'recognition or responsibility — a position, an award, a job change or a big responsibility',
+    11: 'gains and new friends — a new friend circle, a reward, a wish coming true, or a financial gain',
+    12: 'distance or expense — travelling far, living away from home, or a period of heavy expenses'
+  };
+  function pastQuestions(chart) {
+    const now = nowJD(), birth = chart.astro.jdUT, start = Math.max(birth + 6 * YEAR_DAYS, now - 16 * YEAR_DAYS);
+    const out = [], used = new Set();
+    for (const md of chart.dasha.mahadashas) for (const ad of md.sub) {
+      if (ad.end > now || ad.start < start || ad.end - ad.start < 150) continue;
+      const sig = chart.kp.signifies[ad.lord].all.filter((h) => PAST_Q[h]);
+      const loaded = sig.map((h) => ({ h, w: [ad.start + 30, (ad.start + ad.end) / 2, ad.end - 30].filter((jd) => doubleTransit(chart, jd, h).any).length })).sort((a, b) => b.w - a.w);
+      const pick1 = loaded.find((x) => !used.has(x.h));
+      if (!pick1) continue;
+      used.add(pick1.h);
+      const young = ageAt(chart, ad.end) < 18;
+      const text = young && pick1.h === 7 ? 'a close friendship or an important bond with someone new' : young && pick1.h === 5 ? 'a focus on studies or creativity — important exams, a prize, or a new creative passion' : young && pick1.h === 10 ? 'recognition or responsibility — a position at school, an award, or a big responsibility' : PAST_Q[pick1.h];
+      out.push({ id: `${md.lord}-${ad.lord}-${Math.round(ad.start)}`, house: pick1.h, start: ad.start, end: ad.end, period: `${md.lord}–${ad.lord}`, ageFrom: ageAt(chart, ad.start), ageTo: ageAt(chart, ad.end), text });
+    }
+    return out.sort((a, b) => b.start - a.start).slice(0, 5).sort((a, b) => a.start - b.start);
+  }
+  // answers: { id: 1 | 0.5 | 0 } (missing = don't remember)
+  function pastMatch(answers) {
+    const v = Object.values(answers || {}).filter((x) => typeof x === 'number');
+    if (v.length < 3) return null;
+    const score = v.reduce((a, b) => a + b, 0) / v.length;
+    return { score, n: v.length, level: score >= 0.65 ? 'good' : score >= 0.4 ? 'fair' : 'poor' };
+  }
+
   /* ---------- Practical advice by topic and stage of life ---------- */
   function advice(chart, topic, age, a, nextW) {
     const st = stage(age), out = [];
@@ -177,8 +295,11 @@
   function remedyLine(chart, topic) {
     const t = I.TOPICS[topic];
     const cands = [...new Set([chart.houses[t.houses[0]].lord, ...I.karakasFor(chart, topic)])];
-    const weakest = cands.sort((x, y) => (DIGNITY_SCORE[chart.planets[x].dignity] || 0) - (DIGNITY_SCORE[chart.planets[y].dignity] || 0))[0];
-    const lk = I.lalKitabFor(chart, [weakest])[0];
+    const sorted = cands.sort((x, y) => (DIGNITY_SCORE[chart.planets[x].dignity] || 0) - (DIGNITY_SCORE[chart.planets[y].dignity] || 0));
+    const okFor = (g) => !(/spouse|wife|husband/i.test(I.lalKitabFor(chart, [g])[0].remedy) && ['marriage', 'love'].includes(topic));
+    const weakest = sorted.find(okFor) || sorted[0];
+    let lk = I.lalKitabFor(chart, [weakest])[0];
+    if (!okFor(weakest)) lk = { remedy: 'Respect elders and keep your home and clothes clean and fragrant' };
     return `${pick(['If you follow Lal Kitab, one simple thing to try', 'A small traditional remedy, if you like these', 'One Lal Kitab upay worth trying'])}: ${lk.remedy.replace(/\.$/, '')} (this supports ${weakest}). Keep it up for 40–43 days.`;
   }
 
@@ -192,7 +313,8 @@
   }
 
   /* ---------- Main ---------- */
-  function answer(chart, question) {
+  function answer(chart, question, opts) {
+    opts = opts || {};
     rnd = seeded(question.trim().toLowerCase() + chart.lagna.sign + chart.moonSign);
     const q = I.parseQuestion(question, chart);
     const tech = I.answer(chart, question).text.replace(/^\*\*Question:\*\*.*\n\n/, '');
@@ -215,6 +337,8 @@
       a.rating = Math.round((a.rating + fa.rating) / 2);
     }
     const first = good[0], second = good[1];
+    const trig = first ? triggerIn(chart, first.start, first.end, t.cusp) : null;
+    const loadedNow = q.timeLabel ? loadedHouses(chart, from, to) : [];
     const out = [];
     const tooYoung = age < t.minAge - 4;
 
@@ -223,6 +347,7 @@
     if (q.kind === 'when' || (q.timeLabel && q.kind !== 'which')) {
       if (first) {
         open = `${q.timeLabel ? `Within ${q.timeLabel}, the` : 'The'} most promising time for your ${what} is **${span(chart, first, true)}**.`;
+        if (trig) open += ` The sharpest point inside it is **${fmt(trig.start)}${fmt(trig.end) !== fmt(trig.start) ? ' – ' + fmt(trig.end) : ''}**, when Jupiter and Saturn line up on it together.`;
         if (topic === 'career' && /first|get a job|get job|naukri|job kab/i.test(question) && age < 23) open += ' That fits naturally with finishing your education, so it is a realistic first-job window rather than a late one.';
         if (second && second.start - first.end < 8 * YEAR_DAYS) open += ` If that one slips, the next good stretch is ${span(chart, second, false)}.`;
       } else {
@@ -248,6 +373,10 @@
       open = yesNoOpening(a, c);
       if (first) open += ` The time when it is most likely to come together is ${span(chart, first, true)}.`;
     }
+    if (q.timeLabel && !loadedNow.some((x) => x.h === t.cusp)) {
+      const alt = loadedNow.find((x) => x.h !== t.cusp && houseTopic(x.h, age));
+      if (alt) open += ` To be honest with you, Jupiter and Saturn are not lining up on this area in ${q.timeLabel}. What they *are* activating then is ${houseTopic(alt.h, age)} — that is where I would put your energy in that time.`;
+    }
     if (tooYoung && !['education', 'higherEducation', 'family', 'mother', 'father', 'siblings', 'health'].includes(topic)) open = `This is still some years away for you, so take this as a long-range picture. ` + open;
     out.push(open);
 
@@ -267,8 +396,34 @@
       const mg = chart.yogas.find((y) => y.manglik);
       see.push(/cancel/i.test(mg.text) ? 'There is a Manglik placement, but it is cancelled in your chart, so it should not worry you.' : 'There is a Manglik placement. Traditionally families look for a matching chart; it asks for patience and mutual understanding rather than anything frightening.');
     }
+    // Divisional-chart cross-check
+    const vg = ['career', 'business'].includes(topic) || q.compareJobBiz ? vargaNote(chart, chart.houses[10].lord, 'D10')
+      : ['marriage', 'love'].includes(topic) ? (vargaNote(chart, chart.houses[7].lord, 'D9') || vargaNote(chart, 'Venus', 'D9'))
+        : vargaNote(chart, chart.houses[t.houses[0]].lord, 'D9');
+    if (vg) see.push(vg);
+    // Jaimini angle
+    const ck = charaKarakas(chart);
+    if (topic === 'marriage' || (topic === 'love' && q.love)) see.push(`In the Jaimini system, the planet that describes your spouse (Darakaraka) is ${ck.DK}, which points to ${SPOUSE[ck.DK]}.`);
+    if (q.kind === 'which' && !['education', 'higherEducation'].includes(topic)) {
+      const f = I.careerFields(chart);
+      see.push(f.includes(ck.AmK) ? `Jaimini's career planet (Amatyakaraka) is also ${ck.AmK} — two separate systems agreeing, which makes me more confident in this direction.` : `Jaimini's career planet (Amatyakaraka), ${ck.AmK}, adds another angle worth keeping open: ${list(K.CAREER[ck.AmK].split(', ').slice(0, 3))}.`);
+    }
     see.push(c.phrase);
     out.push(see.join(' '));
+
+    // The three checks: promise, period, trigger
+    if (q.kind === 'when' || q.kind === 'yesno' || q.timeLabel) {
+      const promise = a.rating >= 4 ? 'clearly yes' : a.rating === 3 ? 'yes' : a.rating === 2 ? 'partly — it needs effort' : 'only weakly';
+      const period = first ? `yes, ${fmt(first.start)} – ${fmt(first.end)}` : 'not strongly in this time frame';
+      const trigger = trig ? `${trig.lvl === 2 ? 'yes, from both your Lagna and your Moon' : `yes, from your ${trig.d.lag ? 'Lagna' : 'Moon'} (one side only, so a little less certain)`}, ${fmt(trig.start)}${fmt(trig.end) !== fmt(trig.start) ? '–' + fmt(trig.end) : ''}` : first ? 'not clearly within that period, so the result may be smaller or take longer' : 'not in this time frame either';
+      out.push(`Before timing anything, a careful astrologer checks three things.\n**Promised in your chart?** ${cap(promise)}.\n**Supported by your current period?** ${cap(period)}.\n**Triggered by Jupiter and Saturn?** ${cap(trigger)}.`);
+    }
+    const ms = moonState(chart);
+    const conf = [];
+    if (ms.weak) conf.push('Your Moon — the planet that decides how results actually show up in your life — is on the weaker side, so results may arrive a little later than the outer signs suggest. Keeping a calm, steady routine genuinely helps here.');
+    if (opts.past && opts.past.level === 'good') conf.push('Your past matched what the chart showed, so I would trust these timings more than usual.');
+    else if (opts.past && opts.past.level === 'poor') conf.push('Your past did not match the chart well, which usually means the birth time is a few minutes off — so hold these dates loosely until it is checked.');
+    if (conf.length) out.push(conf.join(' '));
 
     // 3. Where you are now
     const n = nowFor(chart, topic);
@@ -320,11 +475,11 @@
     const ll = chart.lagna.lord, p = chart.planets[ll];
     return [`${name ? name + ', I' : 'I'} could not quite tell which part of life you are asking about, so here is the heart of your chart.`,
       `${K.LAGNA_TRAITS[chart.lagna.sign]} ${K.MOON_TRAITS[chart.moonSign]}`,
-      `If I had to sum it up: your energy flows mostly into ${LINK[p.house].split(' — ')[0]}, because ${ll}, the planet that represents you, sits there.`,
+      `If I had to sum it up: your energy flows mostly into ${LINK[p.house].split(' — ')[0]}, because ${ll}, the planet that represents you, sits there. At a deeper level, your soul planet (Atmakaraka) is ${charaKarakas(chart).AK} — this life is about ${SOUL[charaKarakas(chart).AK]}.`,
       'Ask me something specific — a career choice, a subject, a year, a decision — and I will give you a focused answer.'].join('\n\n');
   }
 
-  const Voice = { answer };
+  const Voice = { answer, pastQuestions, pastMatch, charaKarakas, moonState, doubleTransit };
   root.Voice = Voice;
   if (typeof module !== 'undefined' && module.exports) module.exports = Voice;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -269,7 +269,31 @@
 
   /* ---------------- Ask ---------------- */
   const CHIPS = ['Which career suits me?', 'When will I get a job?', 'Job or business?', 'What should I study after 10th?', 'Will I study abroad?', 'When will I get married?', 'Love or arranged marriage?', 'When will I buy a house?', 'How will next year be?', 'Will I get a government job?', 'How is my money in the next 5 years?', 'When will I have children?'];
+  /* ---------------- Check the chart against the past ---------------- */
+  const pastKey = () => 'ji_past_' + [chart.birth.year, chart.birth.month, chart.birth.day, chart.birth.hour, chart.birth.minute, chart.birth.lat.toFixed(2), chart.birth.lon.toFixed(2)].join('_');
+  function pastState() { return Voice.pastMatch(store.get(pastKey(), {})); }
+  function renderPast() {
+    const qs = Voice.pastQuestions(chart), ans = store.get(pastKey(), {});
+    if (qs.length < 3) { $('pastBox').classList.add('hidden'); return; }
+    $('pastBox').classList.remove('hidden');
+    const opts = [['Yes', 1], ['Partly', 0.5], ['No', 0], ["Don't remember", null]];
+    $('pastList').innerHTML = qs.map((q) => `<div class="pastQ" data-id="${q.id}"><div><strong>${fmtDate(q.start)} – ${fmtDate(q.end)}</strong> <span class="muted">(age ${q.ageFrom === q.ageTo ? q.ageFrom : q.ageFrom + '–' + q.ageTo})</span></div><div>Did this period bring ${esc(q.text)}?</div><div class="pastBtns">${opts.map(([l, v]) => `<button type="button" data-v="${v}" class="${ans[q.id] === v || (v === null && q.id in ans && ans[q.id] === null) ? 'on' : ''}">${l}</button>`).join('')}</div></div>`).join('');
+    const m = pastState();
+    $('pastBadge').textContent = m ? `— ${m.level === 'good' ? 'matches well ✓' : m.level === 'fair' ? 'partly matches' : 'does not match well'}` : '';
+    $('pastResult').className = 'msg ' + (m ? (m.level === 'poor' ? 'bad' : 'good') : '');
+    $('pastResult').textContent = !m ? 'Answer at least three to see how well the chart fits your life.'
+      : m.level === 'good' ? 'Your past fits the chart well, so the timings in your answers can be trusted more.'
+        : m.level === 'fair' ? 'The chart fits your past reasonably. Timings are usable, but give them a margin of a few months.'
+          : 'The chart does not fit your past well. The birth time may be a few minutes off — check the birth certificate or hospital record, then try again.';
+  }
+  $('pastList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    const id = b.closest('.pastQ').dataset.id, ans = store.get(pastKey(), {});
+    ans[id] = b.dataset.v === 'null' ? null : +b.dataset.v; store.set(pastKey(), ans); renderPast();
+  });
+
   function renderAsk() {
+    renderPast();
     $('chips').innerHTML = CHIPS.map((q) => `<button type="button">${esc(q)}</button>`).join('');
     $('chat').innerHTML = `<div class="bubble a"><div class="src">Jyotish Insight</div>${md('Namaste' + (chart.birth.name ? ' ' + chart.birth.name : '') + '! Your chart is ready. ' + report.personality + '\n\nAsk me anything specific — career, studies, money, marriage, children, property, travel abroad, or a particular year.')}</div>`;
     const s = store.get('ji_ai', {}); $('apiKey').value = s.key || ''; $('model').value = s.model || 'claude-sonnet-5-5'; $('aiOn').checked = !!s.on && !!s.key;
@@ -287,7 +311,7 @@
     const q = $('question').value.trim(); if (!q || !chart) return;
     $('question').value = '';
     bubble('q', '', esc(q));
-    const engine = Interpret.answer(chart, q), human = Voice.answer(chart, q);
+    const engine = Interpret.answer(chart, q), human = Voice.answer(chart, q, { past: pastState() });
     const why = `<details class="why"><summary>The astrology behind this</summary>${md(human.technical)}</details>`;
     const useAI = $('aiOn').checked && $('apiKey').value.trim();
     if (!useAI) { bubble('a', 'Jyotish Insight · Lagna + Chandra + KP + Lal Kitab', md(human.text) + why); return; }
@@ -305,6 +329,13 @@ How to think:
 - Work out what they are really asking and why, and read it against their age and stage of life (a 16-year-old asking about a job needs different guidance from a 35-year-old).
 - Weigh Lagna, Moon sign, karaka, KP cusp sub-lord, dasha and Jupiter/Saturn transits against each other. Pick the one or two factors that truly decide the answer; do not list everything. Where the methods disagree, say so and say how confident you are.
 - Notice contradictions and explain what they mean in life (for example, a weak planet in a good house: the opportunity comes, but the skill must be built).
+- Time events the way senior Indian astrologers do: (1) is it PROMISED in the natal chart, (2) does the running dasha/antardasha ACTIVATE it, (3) do Jupiter and Saturn TRIGGER it together (double transit on the relevant house). A signal seen from both Lagna and Moon is strong; from one only is "possible". Give the year or months, not just a vague range.
+- If the asked-about house is not activated in the period they name, say so honestly and point them to what IS activated then.
+- Cross-check the divisional chart before answering: Navamsa (D9) for marriage and inner strength, Dashamsa (D10) for career.
+- Use the Jaimini angle where it helps: Atmakaraka (soul lesson), Amatyakaraka (career), Darakaraka (spouse).
+- Treat the Moon as the judge of whether results are felt; a weak Moon means results arrive later or feel muted.
+- If the person's past-event check shows a poor match, tell them the birth time may be off and to hold dates loosely.
+- Your reading should leave them empowered, never afraid: name difficulties along with what they can do about them.
 How to answer:
 - First sentence: the direct answer in everyday words, with dates from the dasha list (and their approximate age) when timing is asked.
 - Then a short, flowing explanation in plain language. Technical terms only in brackets, if at all. No bullet-point dumps.
@@ -313,7 +344,8 @@ How to answer:
 Rules: use ONLY the computed chart data provided; never invent positions or dates. The built-in draft is a starting point — correct it if you disagree and say why. Never give medical diagnoses, death predictions, or definitive financial/legal advice; suggest a qualified professional for those. Be honest about difficulties, but never frightening. Answer in the language the user writes in.`;
   async function askClaude(q, draft) {
     const key = $('apiKey').value.trim(), model = $('model').value;
-    const ctx = Interpret.llmContext(chart, report);
+    const ck = Voice.charaKarakas(chart), ms = Voice.moonState(chart), pm = pastState();
+    const ctx = Interpret.llmContext(chart, report) + `\nJAIMINI: Atmakaraka ${ck.AK}, Amatyakaraka ${ck.AmK}, Darakaraka ${ck.DK}.\nMOON CONDITION: ${ms.weak ? 'weak' : ms.strong ? 'strong' : 'average'}.\nPAST-EVENT CHECK: ${pm ? pm.level + ' match (' + pm.n + ' events)' : 'not done'}.\nNAVAMSA/D10 SIGNS: ${Object.values(chart.planets).map((p) => p.name + ' D9 ' + SIGNS[p.navamsa] + ' / D10 ' + SIGNS[p.dashamsa]).join('; ')}`;
     const messages = aiHistory.slice(-6).concat([{ role: 'user', content: `COMPUTED CHART:\n${ctx}\n\nBUILT-IN DRAFT ANSWER:\n${draft}\n\nQUESTION: ${q}` }]);
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
