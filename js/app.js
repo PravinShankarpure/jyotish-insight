@@ -287,30 +287,34 @@
     const q = $('question').value.trim(); if (!q || !chart) return;
     $('question').value = '';
     bubble('q', '', esc(q));
-    const engine = Interpret.answer(chart, q);
+    const engine = Interpret.answer(chart, q), human = Voice.answer(chart, q);
+    const why = `<details class="why"><summary>The astrology behind this</summary>${md(human.technical)}</details>`;
     const useAI = $('aiOn').checked && $('apiKey').value.trim();
-    if (!useAI) { bubble('a', 'Rule engine · Lagna + Chandra + KP + Lal Kitab', md(engine.text)); return; }
+    if (!useAI) { bubble('a', 'Jyotish Insight · Lagna + Chandra + KP + Lal Kitab', md(human.text) + why); return; }
     const wait = bubble('a', 'Claude · deep analysis', '<span class="typing">Analysing your chart…</span>');
     try {
-      const text = await askClaude(q, engine.text);
+      const text = await askClaude(q, human.text + '\n\nTECHNICAL WORKING:\n' + engine.text);
       wait.innerHTML = '<div class="src">Claude · deep analysis</div>' + md(text);
     } catch (err) {
-      wait.innerHTML = '<div class="src">Claude unavailable — showing rule engine</div>' + `<p class="bad">${esc(err.message)}</p>` + md(engine.text);
+      wait.innerHTML = '<div class="src">Claude unavailable — showing the built-in reading</div>' + `<p class="bad">${esc(err.message)}</p>` + md(human.text) + why;
     }
   }
 
-  const SYSTEM = `You are a senior Vedic astrologer with decades of practice in Parashari Jyotish, Chandra Lagna analysis, Krishnamurti Paddhati (KP) and Lal Kitab. You think like a careful human analyst: you weigh Lagna and Moon-sign views, nakshatras, house lords, dignity, aspects, yogas, the KP cusp sub-lord and significators, and Vimshottari dasha with Jupiter/Saturn transits, then reconcile conflicts between them.
-Rules:
-- Use ONLY the computed chart data provided; never invent positions or dates. The rule-engine draft is a helpful starting point, but correct it if your analysis disagrees and say why.
-- Answer the user's question directly in the first 1-2 sentences, with specific date ranges taken from the dasha/antardasha list when timing is asked.
-- Then explain the reasoning in short bullet points (Lagna view, Chandra view, KP, dasha/transit). Then give 1-3 Lal Kitab or simple traditional remedies that are harmless and practical.
-- Be warm, honest and balanced; mention both strengths and challenges. Keep to about 250-400 words. Use **bold** for key dates and verdicts.
-- Never give medical diagnoses, death predictions, or definitive financial/legal advice; for such matters, suggest consulting a qualified professional.
-- Answer in the language the user writes in.`;
+  const SYSTEM = `You are a senior Vedic astrologer with decades of practice in Parashari Jyotish, Chandra Lagna analysis, Krishnamurti Paddhati (KP) and Lal Kitab. Talk to the person the way a wise, warm family astrologer talks across the table: plainly, personally, and with judgement, never like a report generator.
+How to think:
+- Work out what they are really asking and why, and read it against their age and stage of life (a 16-year-old asking about a job needs different guidance from a 35-year-old).
+- Weigh Lagna, Moon sign, karaka, KP cusp sub-lord, dasha and Jupiter/Saturn transits against each other. Pick the one or two factors that truly decide the answer; do not list everything. Where the methods disagree, say so and say how confident you are.
+- Notice contradictions and explain what they mean in life (for example, a weak planet in a good house: the opportunity comes, but the skill must be built).
+How to answer:
+- First sentence: the direct answer in everyday words, with dates from the dasha list (and their approximate age) when timing is asked.
+- Then a short, flowing explanation in plain language. Technical terms only in brackets, if at all. No bullet-point dumps.
+- Then what you would actually do in their place, and at most one or two simple, harmless Lal Kitab or traditional remedies.
+- About 200-350 words. Use **bold** only for the key verdict and dates.
+Rules: use ONLY the computed chart data provided; never invent positions or dates. The built-in draft is a starting point — correct it if you disagree and say why. Never give medical diagnoses, death predictions, or definitive financial/legal advice; suggest a qualified professional for those. Be honest about difficulties, but never frightening. Answer in the language the user writes in.`;
   async function askClaude(q, draft) {
     const key = $('apiKey').value.trim(), model = $('model').value;
     const ctx = Interpret.llmContext(chart, report);
-    const messages = aiHistory.slice(-6).concat([{ role: 'user', content: `COMPUTED CHART:\n${ctx}\n\nRULE-ENGINE DRAFT ANSWER:\n${draft}\n\nQUESTION: ${q}` }]);
+    const messages = aiHistory.slice(-6).concat([{ role: 'user', content: `COMPUTED CHART:\n${ctx}\n\nBUILT-IN DRAFT ANSWER:\n${draft}\n\nQUESTION: ${q}` }]);
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },

@@ -115,3 +115,7 @@ footer { max-width: 1100px; margin: 0 auto; padding: 10px 20px 40px; color: var(
 @media print { .tabs, #inputCard, footer, .askRow, #aiBox { display: none !important; } .tab.hidden { display: block !important; } body { background: #fff; color: #000; } }
 .bubble { scroll-margin-top: 70px; }
 @media (max-width: 640px) { .summary .chartBox { margin: 0 auto; } }
+
+.bubble details.why { margin-top: .6rem; border-top: 1px solid rgba(255,255,255,.12); padding-top: .4rem; font-size: .9em; }
+.bubble details.why summary { cursor: pointer; opacity: .75; }
+.bubble details.why[open] summary { margin-bottom: .4rem; }

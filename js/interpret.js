@@ -479,7 +479,7 @@ LAL KITAB: ${lk}; sleeping houses ${chart.lalKitab.sleepingHouses.join(',') || '
 RULE-ENGINE SUMMARY:\n${areas}`;
   }
 
-  const Interpret = { TOPICS, MAIN_AREAS, analyzeTopic, narrateTopic, fullReport, answer, parseQuestion, currentPeriod, lifeEvents, personality, careerFields, educationFields, llmContext, fmtDate, timeline, bestWindows };
+  const Interpret = { TOPICS, MAIN_AREAS, lordPeriodScore, karakasFor, lalKitabFor, analyzeTopic, narrateTopic, fullReport, answer, parseQuestion, currentPeriod, lifeEvents, personality, careerFields, educationFields, llmContext, fmtDate, timeline, bestWindows };
   root.Interpret = Interpret;
   if (typeof module !== 'undefined' && module.exports) module.exports = Interpret;
 })(typeof window !== 'undefined' ? window : globalThis);
