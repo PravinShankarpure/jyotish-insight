@@ -37,14 +37,14 @@
         </div>
         <label class="full">Place of birth
           <div class="placeRow">
-            <input id="place" type="text" placeholder="Start typing a city, e.g. Pune" required>
+            <input id="place" type="text" placeholder="Town or city, e.g. Aundh, Pune" required>
             <button id="onlineSearch" type="button" class="ghost">Search any town</button>
           </div>
           <ul id="placeList" class="suggest hidden"></ul>
         </label>
         <div class="grid three">
-          <label>Latitude<input id="lat" type="number" step="0.0001" required></label>
-          <label>Longitude<input id="lon" type="number" step="0.0001" required></label>
+          <label>Latitude<input id="lat" type="number" step="0.0001" placeholder="auto"></label>
+          <label>Longitude<input id="lon" type="number" step="0.0001" placeholder="auto"></label>
           <label>UTC offset (hrs)<input id="tz" type="number" step="0.25" value="5.5" required></label>
         </div>
         <details class="adv">
@@ -53,7 +53,7 @@
             <label>Ayanamsa<select id="ayanamsa"><option value="lahiri">Lahiri (Chitrapaksha)</option><option value="kp">Krishnamurti (KP)</option><option value="raman">B.V. Raman</option></select></label>
             <label>Rahu/Ketu<select id="nodeType"><option value="mean">Mean node</option><option value="true">True node</option></select></label>
           </div>
-          <p class="muted">KP cusps and sub-lords always use KP ayanamsa with Placidus houses. Lat/long come from the built-in panchang place table or OpenStreetMap; you can edit them.</p>
+          <p class="muted">KP cusps and sub-lords always use KP ayanamsa with Placidus houses. Latitude and longitude are filled in automatically from the place of birth (built-in panchang table, else OpenStreetMap), and the time zone is set for the birth date, including daylight saving abroad. You can edit them.</p>
         </details>
         <div class="actions">
           <button type="submit" class="primary">Generate Kundli &amp; Predictions</button>

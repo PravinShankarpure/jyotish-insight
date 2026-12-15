@@ -18,28 +18,54 @@
 
   /* ---------------- Place search ---------------- */
   const placeEl = $('place'), listEl = $('placeList');
-  let suggestions = [], selIdx = -1;
+  let suggestions = [], selIdx = -1, chosen = null, onlineTimer = null, searchSeq = 0;
   function showSuggestions(items, emptyMsg) {
     suggestions = items; selIdx = -1;
     if (!items.length) { listEl.innerHTML = emptyMsg ? `<li class="muted">${esc(emptyMsg)}</li>` : ''; listEl.classList.toggle('hidden', !emptyMsg); return; }
     listEl.innerHTML = items.map((c, i) => `<li data-i="${i}">${esc(c.name)}<small>${esc(c.region)} · ${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}</small></li>`).join('');
     listEl.classList.remove('hidden');
   }
-  function choosePlace(c) {
+  function birthParts() {
+    const [y, m, d] = ($('dob').value || '').split('-').map(Number);
+    const [hh, mm] = ($('tob').value || '').split(':').map(Number);
+    return [y, m, d, hh || 0, mm || 0];
+  }
+  function updateTZ() {
+    if (!chosen) return;
+    const o = Places.offsetFor(chosen, ...birthParts());
+    if (o !== null && o !== undefined) $('tz').value = o;
+  }
+  async function choosePlace(c, silent) {
+    chosen = Object.assign({}, c);
     placeEl.value = c.name + (c.region ? ', ' + c.region : '');
+    placeEl.dataset.resolved = placeEl.value;
     $('lat').value = c.lat.toFixed(4); $('lon').value = c.lon.toFixed(4);
-    $('tz').value = c.tz; $('tz').dataset.country = c.country || '';
+    $('tz').dataset.country = c.country || ''; $('tz').dataset.tzName = c.tzName || '';
     listEl.classList.add('hidden');
-    adjustIndiaTZ();
-    if (c.online && !/india/i.test(c.country)) $('formMsg').textContent = 'Time zone estimated from longitude — please check it (and daylight saving) for this place.';
-    else $('formMsg').textContent = '';
+    updateTZ();
+    const msg = $('formMsg');
+    msg.textContent = silent ? `Using ${placeEl.value}: ${c.lat.toFixed(4)}°, ${c.lon.toFixed(4)}°.` : '';
+    if (!/india/i.test(chosen.country) && !chosen.tzName && c.online) {
+      try {
+        const tzName = await Places.lookupTimeZone(c.lat, c.lon);
+        if (tzName && chosen && chosen.lat === c.lat) { chosen.tzName = tzName; $('tz').dataset.tzName = tzName; updateTZ(); }
+      } catch (e) { /* keep the longitude estimate */ }
+      if (!chosen.tzName) msg.textContent = 'Time zone estimated from longitude — please check it (and daylight saving) for this place.';
+    }
   }
-  function adjustIndiaTZ() {
-    const d = $('dob').value; if (!d) return;
-    const c = $('tz').dataset.country || '';
-    if (/india/i.test(c)) { const [y, m, dd] = d.split('-').map(Number); $('tz').value = Places.indiaOffset(y, m, dd); }
+  async function onlineSuggest(q) {
+    const seq = ++searchSeq;
+    showSuggestions([], 'Searching OpenStreetMap…');
+    try { const r = await Places.searchOnline(q); if (seq === searchSeq) showSuggestions(r, 'No match found. Try adding the district or state.'); }
+    catch (err) { if (seq === searchSeq) showSuggestions([], 'Online search unavailable — enter latitude/longitude manually.'); }
   }
-  placeEl.addEventListener('input', () => showSuggestions(Places.searchLocal(placeEl.value), placeEl.value.length > 2 ? 'Not in the built-in list — tap "Search any town".' : ''));
+  placeEl.addEventListener('input', () => {
+    clearTimeout(onlineTimer); searchSeq++;
+    const q = placeEl.value.trim(), local = Places.searchLocal(q);
+    showSuggestions(local, '');
+    // Not in the built-in table: look it up online automatically once the user pauses typing.
+    if (!local.length && q.length >= 3) onlineTimer = setTimeout(() => onlineSuggest(q), 800);
+  });
   placeEl.addEventListener('keydown', (e) => {
     if (listEl.classList.contains('hidden') || !suggestions.length) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); selIdx = (selIdx + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length; [...listEl.children].forEach((li, i) => li.classList.toggle('sel', i === selIdx)); }
@@ -47,13 +73,32 @@
   });
   listEl.addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) choosePlace(suggestions[+li.dataset.i]); });
   document.addEventListener('click', (e) => { if (!e.target.closest('.full')) listEl.classList.add('hidden'); });
-  $('onlineSearch').addEventListener('click', async () => {
+  $('onlineSearch').addEventListener('click', () => {
     const q = placeEl.value.trim(); if (!q) { placeEl.focus(); return; }
-    showSuggestions([], 'Searching OpenStreetMap…');
-    try { const r = await Places.searchOnline(q); showSuggestions(r, 'No match found. Try adding the district or state.'); }
-    catch (err) { showSuggestions([], 'Online search unavailable — enter latitude/longitude manually.'); }
+    clearTimeout(onlineTimer); onlineSuggest(q);
   });
-  $('dob').addEventListener('change', adjustIndiaTZ);
+  // Typing coordinates by hand keeps them: the place text then counts as resolved.
+  ['lat', 'lon'].forEach((id) => $(id).addEventListener('input', () => { placeEl.dataset.resolved = placeEl.value; }));
+  $('dob').addEventListener('change', updateTZ);
+  $('tob').addEventListener('change', updateTZ);
+
+  // Make sure lat/long match the typed place before computing.
+  async function ensurePlace() {
+    const q = placeEl.value.trim();
+    const have = $('lat').value !== '' && $('lon').value !== '';
+    if (have && placeEl.dataset.resolved === placeEl.value) return true;
+    if (!q) return have;
+    $('formMsg').textContent = 'Finding latitude and longitude for ' + q + '…';
+    try {
+      const c = await Places.resolve(q);
+      if (!c) { $('formMsg').textContent = 'Could not find "' + q + '". Add the district or state, or enter latitude/longitude manually.'; return false; }
+      await choosePlace(c, true);
+      return true;
+    } catch (err) {
+      $('formMsg').textContent = have ? '' : 'Place lookup is offline — enter latitude/longitude manually.';
+      return have;
+    }
+  }
 
   /* ---------------- Profiles ---------------- */
   function refreshProfiles() {
@@ -63,7 +108,9 @@
   $('savedProfiles').addEventListener('change', (e) => {
     const p = store.get('ji_profiles', [])[e.target.value]; if (!p) return;
     for (const k of ['name', 'gender', 'dob', 'tob', 'place', 'lat', 'lon', 'tz', 'ayanamsa', 'nodeType']) if (p[k] !== undefined) $(k).value = p[k];
-    $('tz').dataset.country = p.country || '';
+    $('tz').dataset.country = p.country || ''; $('tz').dataset.tzName = p.tzName || '';
+    placeEl.dataset.resolved = placeEl.value;
+    chosen = { lat: +p.lat, lon: +p.lon, tz: +p.tz, country: p.country || '', tzName: p.tzName || '' };
   });
   function saveProfile(p) {
     const ps = store.get('ji_profiles', []).filter((x) => !(x.name === p.name && x.dob === p.dob && x.tob === p.tob));
@@ -71,8 +118,9 @@
   }
 
   /* ---------------- Generate ---------------- */
-  $('birthForm').addEventListener('submit', (e) => {
+  $('birthForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!(await ensurePlace())) return;
     const [y, m, d] = $('dob').value.split('-').map(Number);
     const [hh, mm, ss] = $('tob').value.split(':').map(Number);
     const lat = parseFloat($('lat').value), lon = parseFloat($('lon').value), tz = parseFloat($('tz').value);
@@ -83,7 +131,7 @@
       chart = Jyotish.buildChart(birth);
       report = Interpret.fullReport(chart);
     } catch (err) { console.error(err); $('formMsg').textContent = 'Could not compute the chart: ' + err.message; return; }
-    saveProfile({ name: birth.name, gender: birth.gender, dob: $('dob').value, tob: $('tob').value, place: placeEl.value, lat, lon, tz, ayanamsa: birth.ayanamsa, nodeType: birth.nodeType, country: $('tz').dataset.country || '' });
+    saveProfile({ name: birth.name, gender: birth.gender, dob: $('dob').value, tob: $('tob').value, place: placeEl.value, lat, lon, tz, ayanamsa: birth.ayanamsa, nodeType: birth.nodeType, country: $('tz').dataset.country || '', tzName: $('tz').dataset.tzName || '' });
     aiHistory = [];
     renderAll();
     $('inputCard').classList.add('hidden'); $('results').classList.remove('hidden'); $('newChartBtn').classList.remove('hidden');
